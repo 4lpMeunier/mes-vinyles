@@ -1,0 +1,777 @@
+/* ==========================================================================
+   Vinyl Studio — Detail View (Vivid Adaptive Backdrop + Hero Turntable Layout)
+   ========================================================================== */
+
+.detail-view {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: var(--dyn-bg, #11100e);
+  transition: background-color 0.6s ease;
+  animation: detailReveal 0.42s var(--ease-out-expo);
+}
+
+@keyframes detailReveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Soft, rich blurred echo of the cover art itself */
+.detail-backdrop-blur {
+  position: fixed;
+  inset: -48px;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  filter: blur(78px) saturate(1.7) brightness(0.76);
+  opacity: 0.44;
+  transform: scale(1.12);
+  transition: opacity 0.6s ease;
+}
+
+/* Expressive Adaptive Color Backdrop extracted from Cover Art */
+.detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 62% at 14% 20%, var(--dyn-1), transparent 66%),
+    radial-gradient(ellipse 68% 60% at 88% 18%, var(--dyn-2), transparent 64%),
+    radial-gradient(ellipse 74% 58% at 52% 94%, var(--dyn-3), transparent 70%),
+    linear-gradient(165deg, rgba(10, 10, 12, 0.22) 0%, rgba(8, 8, 10, 0.56) 100%);
+  transition: background 0.7s ease;
+}
+
+/* Subtle studio slat echo + gentle vignette (keeps colors bright & legible) */
+.detail-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.065) 0px,
+      rgba(0, 0, 0, 0.065) 10px,
+      transparent 10px,
+      transparent 34px
+    ),
+    radial-gradient(circle at 50% 38%, rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.36) 100%);
+}
+
+.detail-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 28px 80px;
+}
+
+/* Detail Top Bar */
+.detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 30px;
+}
+
+.detail-back {
+  background: rgba(10, 10, 12, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.detail-back:hover {
+  background: rgba(18, 18, 22, 0.65);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Balanced Hero Band (Turntable Left | Header Meta Right) ---------- */
+.detail-hero {
+  display: grid;
+  grid-template-columns: minmax(340px, 1.18fr) minmax(280px, 0.82fr);
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 34px;
+}
+
+/* ---------- Turntable + Sleeve Animation Stage ---------- */
+.player-showcase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Wooden plinth deck holding sleeve and turntable side-by-side */
+.deck-stage {
+  position: relative;
+  width: 100%;
+  max-width: 630px;
+  aspect-ratio: 1.9 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* Studio turntable plinth on the right side */
+.turntable-plinth {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 54%;
+  aspect-ratio: 1.15 / 1;
+  border-radius: 16px;
+  background:
+    linear-gradient(145deg, rgba(64, 45, 31, 0.94), rgba(24, 17, 13, 0.98)),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 7px);
+  border: 1px solid rgba(255, 224, 184, 0.18);
+  box-shadow:
+    0 28px 65px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 240, 220, 0.14),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.5);
+  z-index: 1;
+}
+
+.turntable-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  color: rgba(244, 239, 232, 0.62);
+  text-transform: uppercase;
+}
+
+.turntable-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #53463c;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.deck-stage.is-playing .turntable-led {
+  background: #e5aa5d;
+  box-shadow: 0 0 9px #e5aa5d;
+}
+
+/* Brushed steel platter ring (center X = 70.3%) */
+.turntable-platter {
+  position: absolute;
+  left: 45%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 82%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #0d0d0d 0 65%, #34302c 66% 68%, #151413 69% 70%, transparent 70%),
+    conic-gradient(from 0deg, #2b2724, #5e564f, #24211e, #6b625a, #2b2724);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.09);
+  border: 2px solid #2b2724;
+}
+
+/* Black vinyl disc — slides dead-center onto platter */
+.vinyl-disc-carrier {
+  position: absolute;
+  left: 1%;
+  top: 50%;
+  width: 42%;
+  aspect-ratio: 1 / 1;
+  z-index: 2;
+  transform: translate(0, -50%) scale(0.92);
+  transition:
+    left 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: left, transform;
+  cursor: pointer;
+}
+
+.deck-stage.is-out .vinyl-disc-carrier {
+  left: 49.3%;
+  transform: translate(0, -50%) scale(1);
+}
+
+.vinyl-disc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(
+      circle at center,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(0, 0, 0, 0.92) 1.5px,
+      rgba(20, 20, 22, 0.98) 3px
+    ),
+    radial-gradient(circle at center, #080808 0%, #141416 100%);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+    inset 0 0 24px rgba(0, 0, 0, 0.85);
+  animation: spinSlow 4.2s linear infinite;
+  animation-play-state: paused;
+}
+
+.deck-stage.is-playing .vinyl-disc {
+  animation-play-state: running;
+}
+
+.vinyl-disc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 25deg,
+    transparent 0deg 28deg,
+    rgba(255, 255, 255, 0.14) 48deg,
+    rgba(255, 255, 255, 0.03) 68deg,
+    transparent 95deg 205deg,
+    rgba(255, 255, 255, 0.15) 228deg,
+    rgba(255, 255, 255, 0.03) 248deg,
+    transparent 275deg 360deg
+  );
+  pointer-events: none;
+}
+
+.vinyl-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34%;
+  height: 34%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #121212;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  background: #231e1a;
+}
+
+.vinyl-label img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.vinyl-label::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9d2c8 0 28%, #2e2a26 32% 72%, #0a0908 100%);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+}
+
+/* Tonearm on right side of turntable */
+.tonearm-assembly {
+  position: absolute;
+  right: 1.5%;
+  top: 13%;
+  width: 18%;
+  height: 70%;
+  z-index: 4;
+  pointer-events: none;
+  transform-origin: 72% 10%;
+  transform: rotate(-4deg);
+  transition: transform 0.72s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.deck-stage.is-playing .tonearm-assembly {
+  transform: rotate(24deg);
+}
+
+.tonearm-base {
+  position: absolute;
+  top: 0;
+  right: 4%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #665e55, #1e1b18 72%);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
+}
+
+.tonearm-rod {
+  position: absolute;
+  top: 15px;
+  right: 19px;
+  width: 4.5px;
+  height: 78%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #6b645c, #ded6cb 45%, #544d46 100%);
+  transform-origin: top center;
+  transform: rotate(3deg);
+  box-shadow: 4px 6px 10px rgba(0, 0, 0, 0.5);
+}
+
+.tonearm-headshell {
+  position: absolute;
+  bottom: -4px;
+  left: -4px;
+  width: 14px;
+  height: 24px;
+  border-radius: 2px 2px 4px 4px;
+  background: linear-gradient(180deg, #252220, #0f0e0d);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transform: rotate(18deg);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.55);
+}
+
+.tonearm-headshell::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 4px;
+  background: var(--brass);
+  border-radius: 1px;
+}
+
+/* Album Sleeve on the Left */
+.detail-sleeve {
+  position: relative;
+  z-index: 3;
+  width: 44%;
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow:
+    16px 24px 55px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
+  background: #1a1714;
+}
+
+.detail-sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(122deg, rgba(255, 255, 255, 0.12) 0%, transparent 38%, rgba(0, 0, 0, 0.24) 100%);
+  pointer-events: none;
+}
+
+.detail-sleeve img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.turntable-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spin-toggle {
+  background: rgba(10, 10, 12, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  font-size: 0.78rem;
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: rgba(244, 239, 232, 0.78);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+
+.spin-toggle:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(18, 18, 22, 0.58);
+}
+
+/* ---------- Hero Right Column: Album Title, Artist & Meta ---------- */
+.detail-header-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-pill {
+  font-size: 0.73rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--text-primary);
+  backdrop-filter: blur(10px);
+}
+
+.detail-pill-genre {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.detail-pill-genre:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.detail-pill-status {
+  color: #fff3df;
+  border-color: rgba(255, 240, 210, 0.34);
+  background: rgba(10, 10, 12, 0.38);
+}
+
+.detail-title {
+  margin: 0;
+  font-size: clamp(2.1rem, 4.4vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.03;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.48);
+}
+
+.detail-artist {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.1vw, 1.4rem);
+  font-weight: 500;
+  color: rgba(244, 239, 232, 0.9);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+}
+
+.detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: rgba(244, 239, 232, 0.78);
+  margin-top: 2px;
+}
+
+.detail-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* Discreet note trigger button (only subtle pill, no permanent dialog box) */
+.btn-note-trigger {
+  background: rgba(10, 10, 12, 0.32);
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+  color: rgba(244, 239, 232, 0.82);
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.2s ease;
+}
+
+.btn-note-trigger:hover {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(18, 18, 22, 0.52);
+  color: var(--text-primary);
+}
+
+/* ---------- Below-Hero Body (Full Width, Balanced, Zero Void) ---------- */
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Glass Card panels on vivid adaptive background */
+.detail-card {
+  background: rgba(10, 10, 12, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.3);
+}
+
+.detail-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.detail-card h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(244, 239, 232, 0.74);
+  font-weight: 600;
+}
+
+/* Compact Saved Note Display */
+.note-display {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.note-quote {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: rgba(244, 239, 232, 0.92);
+  white-space: pre-wrap;
+  padding-left: 14px;
+  border-left: 2px solid var(--dyn-1, var(--brass));
+}
+
+.note-edit-btn {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(244, 239, 232, 0.78);
+  font-size: 0.78rem;
+  padding: 5px 11px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s ease;
+}
+
+.note-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text-primary);
+}
+
+/* Inline Note Editor (only rendered on demand) */
+.comment-box {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.comment-box:focus {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.comment-box::placeholder {
+  color: rgba(244, 239, 232, 0.46);
+}
+
+.note-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.note-editor-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Tracklist (2 balanced columns on desktop for 6+ tracks!) */
+.tracklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+
+.tracklist.is-two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+  row-gap: 2px;
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px;
+  border-radius: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  transition: background 0.16s ease;
+}
+
+.track-row:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.track-num {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: rgba(244, 239, 232, 0.54);
+  text-align: right;
+}
+
+.track-title {
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-dur {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: rgba(244, 239, 232, 0.6);
+}
+
+.detail-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: rgba(244, 239, 232, 0.62);
+}
+
+.genre-inline-editor {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.genre-inline-editor input {
+  width: 170px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  border-radius: 999px;
+}
+
+/* Responsive Detail View */
+@media (max-width: 920px) {
+  .detail-hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    text-align: center;
+  }
+
+  .deck-stage {
+    max-width: 520px;
+  }
+
+  .detail-header-meta {
+    align-items: center;
+  }
+
+  .detail-badges,
+  .detail-facts,
+  .detail-hero-actions {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .tracklist.is-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .detail-inner {
+    padding: 16px 16px 96px;
+  }
+
+  .detail-topbar {
+    margin-bottom: 20px;
+  }
+
+  .detail-card {
+    padding: 16px;
+  }
+
+  .note-display {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tonearm-base {
+    width: 28px;
+    height: 28px;
+  }
+
+  .tonearm-rod {
+    top: 12px;
+    right: 16px;
+    width: 4px;
+  }
+
+  .turntable-badge {
+    display: none;
+  }
+}
