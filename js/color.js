@@ -4,6 +4,22 @@
 
 window.ColorExtractor = (() => {
   const cache = new Map();
+  const SORT_CACHE_KEY = 'vinyl_studio_color_cache_v1';
+  let sortCache = {};
+
+  try {
+    sortCache = JSON.parse(localStorage.getItem(SORT_CACHE_KEY) || '{}') || {};
+  } catch {
+    sortCache = {};
+  }
+
+  function saveSortCache() {
+    try {
+      localStorage.setItem(SORT_CACHE_KEY, JSON.stringify(sortCache));
+    } catch {
+      // ignore quota errors
+    }
+  }
 
   const FALLBACK = {
     c1: 'rgba(130, 92, 62, 0.72)',
@@ -239,5 +255,123 @@ window.ColorExtractor = (() => {
     });
   }
 
-  return { getPalette, FALLBACK };
+  function rgbStringToHsl(str) {
+    const m = String(str || '').match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (!m) return [0, 0, 0.5];
+    return rgbToHsl(Number(m[1]), Number(m[2]), Number(m[3]));
+  }
+
+  function computeSortKeyFromPalette(palette) {
+    if (!palette || !palette.c1) {
+      return { h: 0, s: 0, l: 0.5, isNeutral: true, rank: 999 };
+    }
+    const [h, s, l] = rgbStringToHsl(palette.c1);
+    const isNeutral = s < 0.14;
+    // Order vivid hues continuously around the wheel (reds → oranges → yellows → greens → blues → purples → pinks)
+    // and place neutrals (dark → gray → light) neatly at the end.
+    const hueDeg = ((h * 360) + 10) % 360;
+    const rank = isNeutral ? 1000 + l * 100 : hueDeg;
+    return { h: hueDeg, s: Number(s.toFixed(3)), l: Number(l.toFixed(3)), isNeutral, rank: Number(rank.toFixed(2)) };
+  }
+
+  function getCachedSortKey(url) {
+    if (!url) return null;
+    if (sortCache[url]) return sortCache[url];
+    const seed = lookupSeedPalette(url);
+    if (seed) {
+      const key = computeSortKeyFromPalette(seed);
+      sortCache[url] = key;
+      return key;
+    }
+    return null;
+  }
+
+  function extractSortKeyFromImage(imgEl) {
+    const canvas = document.createElement('canvas');
+    const size = 32;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(imgEl, 0, 0, size, size);
+    const { data } = ctx.getImageData(0, 0, size, size);
+
+    // Weighted average luminance/saturation + dominant hue bin for harmonious shelf grouping
+    let totalW = 0;
+    let sumSat = 0;
+    let sumLum = 0;
+    const hueBins = new Array(24).fill(0);
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 200) continue;
+      const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+      sumSat += s;
+      sumLum += l;
+      totalW += 1;
+      if (s > 0.16 && l > 0.1 && l < 0.92) {
+        const bin = Math.floor(h * 24) % 24;
+        hueBins[bin] += s * s * 2 + 0.5;
+      }
+    }
+
+    if (!totalW) return { h: 0, s: 0, l: 0.5, isNeutral: true, rank: 1050 };
+    const avgSat = sumSat / totalW;
+    const avgLum = sumLum / totalW;
+    const maxBinWeight = Math.max(...hueBins);
+    const bestBin = hueBins.indexOf(maxBinWeight);
+
+    // If cover is mostly black/white/gray, classify as neutral sorted from dark to bright
+    if (avgSat < 0.14 || maxBinWeight < totalW * 0.08) {
+      return {
+        h: 0,
+        s: Number(avgSat.toFixed(3)),
+        l: Number(avgLum.toFixed(3)),
+        isNeutral: true,
+        rank: Number((1000 + avgLum * 100).toFixed(2)),
+      };
+    }
+
+    const hueDeg = ((bestBin + 0.5) / 24) * 360;
+    return {
+      h: Number(hueDeg.toFixed(1)),
+      s: Number(avgSat.toFixed(3)),
+      l: Number(avgLum.toFixed(3)),
+      isNeutral: false,
+      rank: Number((((hueDeg + 10) % 360) + (1 - avgLum) * 2).toFixed(2)),
+    };
+  }
+
+  function fetchSortKey(url) {
+    if (!url) return Promise.resolve({ h: 0, s: 0, l: 0.5, isNeutral: true, rank: 1050 });
+    if (sortCache[url]) return Promise.resolve(sortCache[url]);
+
+    const seed = lookupSeedPalette(url);
+    if (seed) {
+      const k = computeSortKeyFromPalette(seed);
+      sortCache[url] = k;
+      saveSortCache();
+      return Promise.resolve(k);
+    }
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      if (/^https?:\/\//i.test(url)) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = () => {
+        try {
+          const k = extractSortKeyFromImage(img);
+          sortCache[url] = k;
+          saveSortCache();
+          resolve(k);
+        } catch {
+          const fallback = { h: 0, s: 0, l: 0.5, isNeutral: true, rank: 1200 };
+          resolve(fallback);
+        }
+      };
+      img.onerror = () => resolve({ h: 0, s: 0, l: 0.5, isNeutral: true, rank: 1200 });
+      img.src = url;
+    });
+  }
+
+  return { getPalette, getCachedSortKey, getSortKey: fetchSortKey, FALLBACK };
 })();

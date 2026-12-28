@@ -1,15 +1,27 @@
 /* ==========================================================================
-   Vinyl Studio — Theme & Acoustic Wood-Slat Aesthetic
+   Vinyl Studio — Themes, Backgrounds (Studio & Atmospheric) & Mobile Perf
    ========================================================================== */
 
 :root {
-  /* Core Studio Palette */
+  /* Core Studio Palette (default dark theme) */
   --bg-felt: #11100e;
   --bg-felt-deep: #0b0a09;
-  --bg-panel: rgba(24, 21, 18, 0.86);
+  --bg-panel: rgba(24, 21, 18, 0.88);
   --bg-panel-solid: #181512;
-  --bg-elevated: rgba(34, 29, 24, 0.92);
+  --bg-elevated: rgba(34, 29, 24, 0.94);
   --bg-hover: rgba(255, 240, 220, 0.06);
+  --topbar-bg: linear-gradient(180deg, rgba(16, 14, 12, 0.92) 0%, rgba(16, 14, 12, 0.78) 100%);
+  --topbar-bg-lite: rgba(16, 14, 12, 0.96);
+  --surface-nav: rgba(12, 10, 8, 0.65);
+  --surface-input: rgba(11, 10, 9, 0.72);
+  --surface-input-focus: rgba(15, 13, 11, 0.94);
+  --surface-mobile-nav: rgba(18, 15, 12, 0.94);
+  --surface-card-inner: rgba(12, 10, 9, 0.52);
+  --surface-subtle: rgba(255, 255, 255, 0.03);
+  --modal-bg: linear-gradient(180deg, #1e1915 0%, #14110e 100%);
+  --option-bg: #1a1613;
+  --tooltip-bg: rgba(20, 17, 14, 0.96);
+  --toast-bg: rgba(28, 23, 19, 0.96);
 
   /* Warm Acoustic Wood Accents */
   --wood-dark: #1d150f;
@@ -56,6 +68,41 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* ---------- Light Theme: Galerie Papier ---------- */
+html[data-bg='paper'] {
+  --bg-felt: #f2ece2;
+  --bg-felt-deep: #e8e0d3;
+  --bg-panel: rgba(255, 252, 246, 0.88);
+  --bg-panel-solid: #fffcf6;
+  --bg-elevated: #fffdf9;
+  --bg-hover: rgba(45, 34, 24, 0.06);
+  --topbar-bg: linear-gradient(180deg, rgba(246, 240, 231, 0.94) 0%, rgba(246, 240, 231, 0.84) 100%);
+  --topbar-bg-lite: rgba(246, 240, 231, 0.98);
+  --surface-nav: rgba(45, 34, 24, 0.07);
+  --surface-input: rgba(255, 255, 255, 0.82);
+  --surface-input-focus: #ffffff;
+  --surface-mobile-nav: rgba(250, 245, 237, 0.97);
+  --surface-card-inner: rgba(242, 235, 224, 0.78);
+  --surface-subtle: rgba(45, 34, 24, 0.04);
+  --modal-bg: linear-gradient(180deg, #fffcf7 0%, #f5eee3 100%);
+  --option-bg: #fffcf7;
+  --tooltip-bg: rgba(28, 22, 17, 0.95);
+  --toast-bg: rgba(34, 27, 21, 0.96);
+
+  --brass: #a86c2f;
+  --brass-soft: #8d5c28;
+  --brass-glow: rgba(168, 108, 47, 0.22);
+
+  --text-primary: #201912;
+  --text-secondary: #5c4f42;
+  --text-muted: #7c6d5d;
+  --border-subtle: rgba(45, 34, 24, 0.12);
+  --border-strong: rgba(168, 108, 47, 0.34);
+
+  --shadow-sleeve: 0 10px 22px rgba(42, 30, 18, 0.2), 0 2px 5px rgba(42, 30, 18, 0.12);
+  --shadow-panel: 0 24px 60px rgba(42, 30, 18, 0.22);
+}
+
 *,
 *::before,
 *::after {
@@ -79,14 +126,21 @@ body {
   position: relative;
 }
 
-/* Acoustic vertical wood-slat wall background (inspired by recording studios) */
+/* ==========================================================================
+   Background Presets (Studio + Non-Studio)
+   ========================================================================== */
 .studio-wall {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background-color: #0e0c0a;
-  /* Acoustic slat pattern: dark recessed felt gap + warm vertical wood slat with side shading */
+  transition: background-color 0.35s ease;
+}
+
+/* 1. Studio Bois (default acoustic slats) */
+html[data-bg='wood'] .studio-wall {
+  background-color: #0e0c0a;
   background-image:
     radial-gradient(ellipse 85% 60% at 50% 0%, rgba(212, 163, 106, 0.11) 0%, transparent 65%),
     linear-gradient(180deg, rgba(14, 12, 10, 0.18) 0%, rgba(11, 10, 9, 0.72) 55%, rgba(10, 9, 8, 0.92) 100%),
@@ -102,11 +156,9 @@ body {
       #090807 26px,
       #090807 37px
     );
-  opacity: 0.95;
 }
 
-/* Subtle horizontal acoustic mounting rail + warm studio grain */
-.studio-wall::before {
+html[data-bg='wood'] .studio-wall::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -124,14 +176,103 @@ body {
     radial-gradient(circle at 82% 14%, rgba(141, 99, 66, 0.06), transparent 36%);
 }
 
-/* Subtle analog noise overlay */
+/* 2. Feutre Studio (minimal matte dark) */
+html[data-bg='felt'] .studio-wall {
+  background-color: #121110;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 50% 0%, rgba(212, 163, 106, 0.09) 0%, transparent 65%),
+    radial-gradient(circle at 85% 80%, rgba(93, 63, 41, 0.14) 0%, transparent 50%),
+    linear-gradient(180deg, #161412 0%, #0e0d0c 100%);
+}
+
+/* 3. Vert Studio (deep listening-room green) */
+html[data-bg='emerald'] .studio-wall {
+  background-color: #0b1411;
+  background-image:
+    radial-gradient(ellipse 78% 58% at 50% 0%, rgba(142, 186, 152, 0.13) 0%, transparent 66%),
+    radial-gradient(circle at 14% 72%, rgba(212, 163, 106, 0.07) 0%, transparent 48%),
+    linear-gradient(180deg, rgba(11, 20, 17, 0.25) 0%, rgba(6, 12, 10, 0.85) 100%),
+    repeating-linear-gradient(
+      90deg,
+      #08100d 0px,
+      #08100d 22px,
+      #0e1b16 22px,
+      #11211b 24px,
+      #0d1914 26px,
+      #08100d 26px,
+      #08100d 48px
+    );
+}
+
+/* 4. Nuit d'encre (non-studio: calm midnight sky) */
+html[data-bg='midnight'] .studio-wall {
+  background-color: #0a101d;
+  background-image:
+    radial-gradient(ellipse 70% 52% at 22% 8%, rgba(88, 134, 214, 0.2) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 55% at 84% 24%, rgba(132, 92, 184, 0.15) 0%, transparent 60%),
+    radial-gradient(ellipse 80% 45% at 50% 100%, rgba(36, 72, 118, 0.22) 0%, transparent 70%),
+    linear-gradient(180deg, #0b1324 0%, #070b14 100%);
+}
+
+html[data-bg='midnight'] .studio-wall::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.45;
+  background-image:
+    radial-gradient(1.2px 1.2px at 14% 18%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 32% 11%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 56% 24%, rgba(220, 232, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 78% 15%, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 90% 34%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1.2px 1.2px at 22% 48%, rgba(220, 232, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 66% 52%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 42% 72%, rgba(255, 255, 255, 0.28), transparent),
+    radial-gradient(1.2px 1.2px at 84% 78%, rgba(220, 232, 255, 0.35), transparent);
+}
+
+/* 5. Crépuscule (non-studio: warm terracotta / plum dusk gradient) */
+html[data-bg='terracotta'] .studio-wall {
+  background-color: #191014;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 18% 12%, rgba(217, 114, 78, 0.26) 0%, transparent 62%),
+    radial-gradient(ellipse 68% 58% at 86% 22%, rgba(154, 74, 112, 0.24) 0%, transparent 60%),
+    radial-gradient(ellipse 80% 50% at 50% 96%, rgba(186, 128, 72, 0.16) 0%, transparent 68%),
+    linear-gradient(170deg, #211317 0%, #140d11 58%, #0f0b0d 100%);
+}
+
+/* 6. Galerie Papier (non-studio: warm light museum / record-shop vibe) */
+html[data-bg='paper'] .studio-wall {
+  background-color: #f2ece2;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(212, 163, 106, 0.18) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 55% at 90% 100%, rgba(168, 134, 98, 0.14) 0%, transparent 65%),
+    linear-gradient(180deg, #f6f1e8 0%, #ebe3d6 100%);
+}
+
+/* Analog noise overlay — DESKTOP FULL-PERF ONLY (expensive on mobile GPU!) */
 .studio-wall::after {
   content: '';
   position: absolute;
   inset: 0;
-  opacity: 0.04;
+  opacity: 0.038;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 180px 180px;
+}
+
+html[data-bg='paper'] .studio-wall::after {
+  opacity: 0.025;
+}
+
+/* Disable expensive SVG fractal noise on mobile / lite perf mode */
+html.perf-lite .studio-wall::after {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 820px) {
+  .studio-wall::after {
+    display: none;
+  }
 }
 
 /* App Shell */
@@ -149,16 +290,16 @@ body {
   height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(10, 9, 8, 0.6);
+  background: rgba(10, 9, 8, 0.25);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(141, 99, 66, 0.4);
+  background: rgba(141, 99, 66, 0.42);
   border-radius: 99px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 163, 106, 0.6);
+  background: rgba(212, 163, 106, 0.65);
   background-clip: content-box;
 }
 

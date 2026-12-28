@@ -1,0 +1,6 @@
+# Données locales personnelles (ne pas publier)
+ma-collection-vinyles.json
+
+# Fichiers système
+.DS_Store
+Thumbs.db

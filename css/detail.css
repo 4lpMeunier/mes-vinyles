@@ -363,7 +363,7 @@
   border-radius: 1px;
 }
 
-/* Album Sleeve on the Left */
+/* Album Sleeve on the Left (clickable to open interactive tilt inspector!) */
 .detail-sleeve {
   position: relative;
   z-index: 3;
@@ -375,6 +375,47 @@
     16px 24px 55px rgba(0, 0, 0, 0.68),
     0 0 0 1px rgba(255, 255, 255, 0.16);
   background: #1a1714;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  transition: transform 0.24s var(--ease-out-expo), box-shadow 0.24s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.detail-sleeve:hover {
+  transform: translateY(-3px) scale(1.015);
+  box-shadow:
+    18px 28px 60px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(212, 163, 106, 0.45);
+}
+
+.detail-sleeve:active {
+  transform: translateY(-2px) scale(0.985);
+}
+
+.detail-sleeve-hint {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  z-index: 4;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(10, 9, 8, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(244, 239, 232, 0.9);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 0.2s ease;
+}
+
+.detail-sleeve:hover .detail-sleeve-hint {
+  opacity: 1;
 }
 
 .detail-sleeve::after {
@@ -390,6 +431,87 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+/* Fullscreen Interactive Sleeve Tilt Inspector */
+.inspector-view {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(8, 7, 6, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  animation: fadeIn 0.2s ease;
+}
+
+.inspector-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 3;
+}
+
+.inspector-stage {
+  width: min(84vw, 440px);
+  aspect-ratio: 1 / 1;
+  perspective: 980px;
+  touch-action: none;
+}
+
+.inspector-stage .sleeve {
+  touch-action: none;
+  cursor: grab;
+  border-radius: 8px;
+}
+
+.inspector-stage .sleeve:active {
+  cursor: grabbing;
+}
+
+.inspector-meta {
+  text-align: center;
+  color: #f4efe8;
+  max-width: 440px;
+}
+
+.inspector-meta h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.inspector-meta p {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: rgba(244, 239, 232, 0.68);
+}
+
+.inspector-tip {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: rgba(212, 163, 106, 0.85);
+  margin-top: 8px;
+}
+
+/* Mobile / Lite perf mode: replace heavy blur(78px) with lightweight adaptive gradient */
+html.perf-lite .detail-backdrop-blur {
+  display: none;
+}
+
+html.perf-lite .detail-back,
+html.perf-lite .spin-toggle {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(14, 12, 10, 0.72);
+}
+
+html.perf-lite .detail-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .turntable-controls {

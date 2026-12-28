@@ -3,18 +3,95 @@
    ========================================================================== */
 
 (() => {
+  const PREFS_KEY = 'vinyl_studio_prefs_v1';
+  const BACKGROUNDS = [
+    { id: 'wood', label: 'Studio bois' },
+    { id: 'felt', label: 'Feutre sombre' },
+    { id: 'emerald', label: 'Vert studio' },
+    { id: 'midnight', label: "Nuit d'encre" },
+    { id: 'terracotta', label: 'Crépuscule' },
+    { id: 'paper', label: 'Galerie papier' },
+  ];
+
+  function loadPrefs() {
+    const defaults = {
+      background: 'wood',
+      perfMode: 'auto',
+      sortByCollection: 'added-desc',
+      sortByWishlist: 'added-desc',
+    };
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return { ...defaults, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+    } catch {
+      return defaults;
+    }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs));
+    } catch {
+      // ignore
+    }
+  }
+
+  function applyBackground(bgId) {
+    const valid = BACKGROUNDS.some((b) => b.id === bgId) ? bgId : 'wood';
+    document.documentElement.setAttribute('data-bg', valid);
+    const metaTheme = document.getElementById('meta-theme-color');
+    if (metaTheme) {
+      const themeColors = {
+        wood: '#11100e',
+        felt: '#121110',
+        emerald: '#0b1411',
+        midnight: '#0a101d',
+        terracotta: '#191014',
+        paper: '#f3ede3',
+      };
+      metaTheme.setAttribute('content', themeColors[valid] || '#11100e');
+    }
+  }
+
+  function applyPerfMode(mode) {
+    const isTouchSmall =
+      window.matchMedia &&
+      (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 820px)').matches);
+    const enableLite = mode === 'on' || (mode === 'auto' && isTouchSmall);
+    document.documentElement.classList.toggle('perf-lite', enableLite);
+  }
+
+  const initialPrefs = loadPrefs();
+  applyBackground(initialPrefs.background);
+  applyPerfMode(initialPrefs.perfMode);
+
   const state = {
     albums: window.VinylStorage.loadAlbums(),
+    prefs: initialPrefs,
     view: 'collection', // 'collection' | 'wishlist' | 'stats'
     activeAlbumId: null,
     searchQuery: '',
     genreFilter: 'all',
     yearFilter: 'all',
-    sortBy: 'added-desc',
+    colorSortingBusy: false,
+    colorSortToken: 0,
   };
+
+  function getCurrentSort() {
+    return state.view === 'wishlist' ? state.prefs.sortByWishlist : state.prefs.sortByCollection;
+  }
+
+  function setCurrentSort(val) {
+    if (state.view === 'wishlist') state.prefs.sortByWishlist = val;
+    else state.prefs.sortByCollection = val;
+    savePrefs();
+  }
 
   const mainEl = document.getElementById('main-view');
   const detailRoot = document.getElementById('detail-root');
+  const inspectorRoot = document.getElementById('inspector-root');
   const modalRoot = document.getElementById('modal-root');
   const toastContainer = document.getElementById('toast-container');
 
@@ -155,13 +232,46 @@
     }
 
     const sorted = [...list];
-    switch (state.sortBy) {
+    const sortBy = getCurrentSort();
+
+    switch (sortBy) {
+      case 'custom':
+        ensureWishOrder(status);
+        sorted.sort((a, b) => (a.wishOrder ?? 999999) - (b.wishOrder ?? 999999));
+        break;
       case 'title-asc':
         sorted.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
         break;
       case 'artist-asc':
         sorted.sort((a, b) => a.artist.localeCompare(b.artist, 'fr') || a.title.localeCompare(b.title, 'fr'));
         break;
+      case 'artist-count-desc': {
+        const counts = new Map();
+        state.albums
+          .filter((a) => a.status === status)
+          .forEach((a) => {
+            const key = (a.artist || '').trim().toLowerCase();
+            counts.set(key, (counts.get(key) || 0) + 1);
+          });
+        sorted.sort((a, b) => {
+          const ca = counts.get((a.artist || '').trim().toLowerCase()) || 0;
+          const cb = counts.get((b.artist || '').trim().toLowerCase()) || 0;
+          if (cb !== ca) return cb - ca;
+          return a.artist.localeCompare(b.artist, 'fr') || a.title.localeCompare(b.title, 'fr');
+        });
+        break;
+      }
+      case 'color': {
+        sorted.sort((a, b) => {
+          const ka = window.ColorExtractor.getCachedSortKey(a.coverUrl);
+          const kb = window.ColorExtractor.getCachedSortKey(b.coverUrl);
+          const ra = ka ? ka.rank : 2000;
+          const rb = kb ? kb.rank : 2000;
+          if (ra !== rb) return ra - rb;
+          return a.title.localeCompare(b.title, 'fr');
+        });
+        break;
+      }
       case 'year-desc':
         sorted.sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
         break;
@@ -178,6 +288,176 @@
     }
 
     return sorted;
+  }
+
+  function ensureWishOrder(status = 'wishlist') {
+    if (status !== 'wishlist') return;
+    const wish = state.albums.filter((a) => a.status === 'wishlist');
+    const missing = wish.some((a) => typeof a.wishOrder !== 'number');
+    if (!missing) return;
+    const sorted = [...wish].sort((a, b) => {
+      const ha = typeof a.wishOrder === 'number';
+      const hb = typeof b.wishOrder === 'number';
+      if (ha && hb) return a.wishOrder - b.wishOrder;
+      if (ha) return -1;
+      if (hb) return 1;
+      return (b.addedAt || '').localeCompare(a.addedAt || '');
+    });
+    sorted.forEach((a, i) => {
+      a.wishOrder = i;
+    });
+  }
+
+  async function moveWishlistItem(albumId, delta) {
+    ensureWishOrder('wishlist');
+    const wish = state.albums
+      .filter((a) => a.status === 'wishlist')
+      .sort((a, b) => (a.wishOrder ?? 0) - (b.wishOrder ?? 0));
+    const idx = wish.findIndex((a) => a.id === albumId);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= wish.length) return;
+    const [item] = wish.splice(idx, 1);
+    wish.splice(targetIdx, 0, item);
+    wish.forEach((a, i) => {
+      a.wishOrder = i;
+    });
+    await persist();
+    updateGridOnly();
+  }
+
+  async function reorderWishlistToTarget(dragId, targetId) {
+    if (!dragId || !targetId || dragId === targetId) return;
+    ensureWishOrder('wishlist');
+    const wish = state.albums
+      .filter((a) => a.status === 'wishlist')
+      .sort((a, b) => (a.wishOrder ?? 0) - (b.wishOrder ?? 0));
+    const fromIdx = wish.findIndex((a) => a.id === dragId);
+    const toIdx = wish.findIndex((a) => a.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [moved] = wish.splice(fromIdx, 1);
+    wish.splice(toIdx, 0, moved);
+    wish.forEach((a, i) => {
+      a.wishOrder = i;
+    });
+    await persist();
+    updateGridOnly();
+  }
+
+  async function ensureColorsForCurrentView() {
+    if (getCurrentSort() !== 'color') return;
+    const list = state.albums.filter((a) => a.status === state.view);
+    const missing = list.filter((a) => !window.ColorExtractor.getCachedSortKey(a.coverUrl));
+    if (missing.length === 0) {
+      state.colorSortingBusy = false;
+      return;
+    }
+
+    const token = ++state.colorSortToken;
+    state.colorSortingBusy = true;
+    const statusSlot = mainEl.querySelector('#sort-status-note');
+    if (statusSlot) statusSlot.classList.remove('hidden');
+
+    await Promise.all(missing.map((a) => window.ColorExtractor.getSortKey(a.coverUrl)));
+    if (token !== state.colorSortToken) return;
+    state.colorSortingBusy = false;
+    if (statusSlot) statusSlot.classList.add('hidden');
+    if (state.view !== 'stats' && getCurrentSort() === 'color') {
+      updateGridOnly();
+    }
+  }
+
+  function buildCardHtml(album, i, total, isCustomWish) {
+    const delayStyle = document.documentElement.classList.contains('perf-lite')
+      ? ''
+      : ` style="animation-delay:${Math.min(i * 35, 280)}ms"`;
+    const dragAttrs = isCustomWish ? 'draggable="true"' : '';
+    const wishControls = isCustomWish
+      ? `
+        <div class="wish-order-controls" data-order-controls>
+          <button type="button" class="wish-order-btn" data-move-wish="-1" data-album-id="${escapeHtml(album.id)}" ${i === 0 ? 'disabled' : ''} aria-label="Monter dans la wishlist" title="Monter">↑</button>
+          <span class="wish-order-rank">#${i + 1}</span>
+          <button type="button" class="wish-order-btn" data-move-wish="1" data-album-id="${escapeHtml(album.id)}" ${i === total - 1 ? 'disabled' : ''} aria-label="Descendre dans la wishlist" title="Descendre">↓</button>
+        </div>
+      `
+      : '';
+
+    return `
+      <article class="album-card" data-album-id="${escapeHtml(album.id)}" ${dragAttrs} tabindex="0" role="button" aria-label="${escapeHtml(album.title)} de ${escapeHtml(album.artist)}"${delayStyle}>
+        <div class="sleeve-stage">
+          <div class="sleeve">
+            <img src="${escapeHtml(album.coverUrl)}" alt="Pochette de ${escapeHtml(album.title)}" loading="lazy" decoding="async" />
+            <div class="sleeve-spine" aria-hidden="true"></div>
+            <div class="sleeve-sheen" aria-hidden="true"></div>
+            <div class="sleeve-gloss" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="album-meta">
+          <div class="album-title">${escapeHtml(album.title)}</div>
+          <div class="album-artist">${escapeHtml(album.artist)}</div>
+        </div>
+        ${wishControls}
+      </article>
+    `;
+  }
+
+  function bindGridInteractions(root, isCustomWish) {
+    window.SleeveTilt.attach(root);
+
+    let dragId = null;
+    root.querySelectorAll('.album-card').forEach((card) => {
+      const id = card.dataset.albumId;
+      const open = () => openDetailView(id);
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('[data-order-controls]')) return;
+        open();
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.target.closest('[data-order-controls]')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open();
+        }
+      });
+
+      if (isCustomWish) {
+        card.addEventListener('dragstart', (e) => {
+          dragId = id;
+          card.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', id);
+          }
+        });
+        card.addEventListener('dragend', () => {
+          dragId = null;
+          card.classList.remove('is-dragging');
+          root.querySelectorAll('.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'));
+        });
+        card.addEventListener('dragover', (e) => {
+          if (!dragId || dragId === id) return;
+          e.preventDefault();
+          card.classList.add('is-drag-over');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('is-drag-over');
+        });
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('is-drag-over');
+          const from = dragId || e.dataTransfer?.getData('text/plain');
+          reorderWishlistToTarget(from, id);
+        });
+      }
+    });
+
+    if (isCustomWish) {
+      root.querySelectorAll('[data-move-wish]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          moveWishlistItem(btn.dataset.albumId, Number(btn.dataset.moveWish));
+        });
+      });
+    }
   }
 
   // ---------- Main Grid Rendering ----------
@@ -207,29 +487,17 @@
 
     const filtered = getFilteredAlbums(state.view);
     const phrase = getTimeOfDayPhrase();
+    const sortBy = getCurrentSort();
+    const canReorderCustom =
+      !isCollection &&
+      sortBy === 'custom' &&
+      !state.searchQuery.trim() &&
+      state.genreFilter === 'all' &&
+      state.yearFilter === 'all';
 
     const cardsHtml =
       filtered.length > 0
-        ? filtered
-            .map(
-              (album, i) => `
-          <article class="album-card" data-album-id="${escapeHtml(album.id)}" tabindex="0" role="button" aria-label="${escapeHtml(album.title)} de ${escapeHtml(album.artist)}" style="animation-delay:${Math.min(i * 35, 280)}ms">
-            <div class="sleeve-stage">
-              <div class="sleeve">
-                <img src="${escapeHtml(album.coverUrl)}" alt="Pochette de ${escapeHtml(album.title)}" loading="lazy" />
-                <div class="sleeve-spine" aria-hidden="true"></div>
-                <div class="sleeve-sheen" aria-hidden="true"></div>
-                <div class="sleeve-gloss" aria-hidden="true"></div>
-              </div>
-            </div>
-            <div class="album-meta">
-              <div class="album-title">${escapeHtml(album.title)}</div>
-              <div class="album-artist">${escapeHtml(album.artist)}</div>
-            </div>
-          </article>
-        `
-            )
-            .join('')
+        ? filtered.map((album, i) => buildCardHtml(album, i, filtered.length, canReorderCustom)).join('')
         : `
           <div class="empty-state">
             <div class="empty-icon">
@@ -286,16 +554,23 @@
             </div>
             <div class="select-wrap">
               <select class="select" id="filter-sort" aria-label="Trier par">
-                <option value="added-desc" ${state.sortBy === 'added-desc' ? 'selected' : ''}>Ajouts récents</option>
-                <option value="artist-asc" ${state.sortBy === 'artist-asc' ? 'selected' : ''}>Artiste (A→Z)</option>
-                <option value="title-asc" ${state.sortBy === 'title-asc' ? 'selected' : ''}>Titre (A→Z)</option>
-                <option value="year-desc" ${state.sortBy === 'year-desc' ? 'selected' : ''}>Année (récent)</option>
-                <option value="year-asc" ${state.sortBy === 'year-asc' ? 'selected' : ''}>Année (ancien)</option>
-                <option value="genre-asc" ${state.sortBy === 'genre-asc' ? 'selected' : ''}>Genre (A→Z)</option>
+                ${!isCollection ? `<option value="custom" ${sortBy === 'custom' ? 'selected' : ''}>Ordre personnalisé</option>` : ''}
+                <option value="added-desc" ${sortBy === 'added-desc' ? 'selected' : ''}>Ajouts récents</option>
+                <option value="artist-count-desc" ${sortBy === 'artist-count-desc' ? 'selected' : ''}>Artiste (nb d’albums ↓)</option>
+                <option value="artist-asc" ${sortBy === 'artist-asc' ? 'selected' : ''}>Artiste (A→Z)</option>
+                <option value="color" ${sortBy === 'color' ? 'selected' : ''}>Couleur de pochette</option>
+                <option value="title-asc" ${sortBy === 'title-asc' ? 'selected' : ''}>Titre (A→Z)</option>
+                <option value="year-desc" ${sortBy === 'year-desc' ? 'selected' : ''}>Année (récent)</option>
+                <option value="year-asc" ${sortBy === 'year-asc' ? 'selected' : ''}>Année (ancien)</option>
+                <option value="genre-asc" ${sortBy === 'genre-asc' ? 'selected' : ''}>Genre (A→Z)</option>
               </select>
             </div>
             <span class="controls-meta">${filtered.length} / ${baseList.length}</span>
           </div>
+          <div class="sort-status-note ${sortBy === 'color' && state.colorSortingBusy ? '' : 'hidden'}" id="sort-status-note">
+            Analyse des couleurs des pochettes en cours…
+          </div>
+          ${canReorderCustom ? `<div class="sort-status-note">Glisse-dépose (PC) ou utilise ↑ / ↓ pour classer tes envies en priorité.</div>` : ''}
         `
             : ''
         }
@@ -306,20 +581,11 @@
       </section>
     `;
 
-    // Bind 3D tilt & sheen
-    window.SleeveTilt.attach(mainEl);
+    // Bind tilt (mouse desktop only) & card actions
+    bindGridInteractions(mainEl, canReorderCustom);
 
-    // Bind card opens
-    mainEl.querySelectorAll('.album-card').forEach((card) => {
-      const open = () => openDetailView(card.dataset.albumId);
-      card.addEventListener('click', open);
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          open();
-        }
-      });
-    });
+    // If sorting by cover color, compute any uncached color keys in background
+    ensureColorsForCurrentView();
 
     // Bind controls
     const searchInput = mainEl.querySelector('#filter-search');
@@ -347,7 +613,7 @@
     const sortSel = mainEl.querySelector('#filter-sort');
     if (sortSel) {
       sortSel.addEventListener('change', (e) => {
-        state.sortBy = e.target.value;
+        setCurrentSort(e.target.value);
         renderMain();
       });
     }
@@ -394,38 +660,15 @@
       return;
     }
 
-    grid.innerHTML = filtered
-      .map(
-        (album) => `
-        <article class="album-card" data-album-id="${escapeHtml(album.id)}" tabindex="0" role="button">
-          <div class="sleeve-stage">
-            <div class="sleeve">
-              <img src="${escapeHtml(album.coverUrl)}" alt="Pochette de ${escapeHtml(album.title)}" loading="lazy" />
-              <div class="sleeve-spine" aria-hidden="true"></div>
-              <div class="sleeve-sheen" aria-hidden="true"></div>
-              <div class="sleeve-gloss" aria-hidden="true"></div>
-            </div>
-          </div>
-          <div class="album-meta">
-            <div class="album-title">${escapeHtml(album.title)}</div>
-            <div class="album-artist">${escapeHtml(album.artist)}</div>
-          </div>
-        </article>
-      `
-      )
-      .join('');
+    const canReorderCustom =
+      state.view === 'wishlist' &&
+      getCurrentSort() === 'custom' &&
+      !state.searchQuery.trim() &&
+      state.genreFilter === 'all' &&
+      state.yearFilter === 'all';
 
-    window.SleeveTilt.attach(grid);
-    grid.querySelectorAll('.album-card').forEach((card) => {
-      const open = () => openDetailView(card.dataset.albumId);
-      card.addEventListener('click', open);
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          open();
-        }
-      });
-    });
+    grid.innerHTML = filtered.map((album, i) => buildCardHtml(album, i, filtered.length, canReorderCustom)).join('');
+    bindGridInteractions(grid, canReorderCustom);
   }
 
   // ---------- Fullscreen Adaptive Detail View + Turntable Animation ----------
@@ -494,9 +737,10 @@
                 </div>
               </div>
 
-              <div class="detail-sleeve">
+              <button type="button" class="detail-sleeve" id="detail-sleeve-inspect" aria-label="Incliner et inspecter la pochette">
                 <img src="${escapeHtml(album.coverUrl)}" alt="Pochette de ${escapeHtml(album.title)}" />
-              </div>
+                <span class="detail-sleeve-hint" aria-hidden="true">Incliner 3D</span>
+              </button>
             </div>
 
             <div class="turntable-controls">
@@ -621,6 +865,11 @@
     detailRoot.querySelector('#btn-toggle-spin')?.addEventListener('click', toggleSpin);
     detailRoot.querySelector('#vinyl-carrier')?.addEventListener('click', toggleSpin);
 
+    // Open fullscreen interactive 3D tilt inspector on cover click/tap
+    detailRoot.querySelector('#detail-sleeve-inspect')?.addEventListener('click', () => {
+      openCoverInspector(album);
+    });
+
     // Back / Escape
     detailRoot.querySelector('#detail-close-btn')?.addEventListener('click', () => {
       navigate(state.view);
@@ -629,6 +878,16 @@
     // Move between Collection & Wishlist
     detailRoot.querySelector('#detail-move-btn')?.addEventListener('click', async () => {
       album.status = album.status === 'collection' ? 'wishlist' : 'collection';
+      if (album.status === 'wishlist') {
+        ensureWishOrder('wishlist');
+        album.wishOrder = -1;
+        state.albums
+          .filter((a) => a.status === 'wishlist')
+          .sort((a, b) => (a.wishOrder ?? 0) - (b.wishOrder ?? 0))
+          .forEach((a, i) => {
+            a.wishOrder = i;
+          });
+      }
       await persist();
       toast(album.status === 'collection' ? `« ${album.title} » ajouté à ta collection !` : `« ${album.title} » déplacé dans la wishlist.`);
       openDetailView(album.id, false);
@@ -772,12 +1031,48 @@
   }
 
   function closeDetailView(updateHash = false) {
+    closeCoverInspector();
     if (!state.activeAlbumId && detailRoot.classList.contains('hidden')) return;
     state.activeAlbumId = null;
     detailRoot.classList.add('hidden');
     detailRoot.innerHTML = '';
     document.body.style.overflow = '';
     if (updateHash) navigate(state.view);
+  }
+
+  // ---------- Fullscreen Interactive Sleeve Tilt Inspector ----------
+  function openCoverInspector(album) {
+    inspectorRoot.className = 'inspector-view';
+    inspectorRoot.innerHTML = `
+      <button type="button" class="btn btn-icon detail-back inspector-close" id="inspector-close-btn" aria-label="Fermer l’inspecteur">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <div class="inspector-stage">
+        <div class="sleeve">
+          <img src="${escapeHtml(album.coverUrl)}" alt="Pochette de ${escapeHtml(album.title)}" />
+          <div class="sleeve-spine" aria-hidden="true"></div>
+          <div class="sleeve-sheen" aria-hidden="true"></div>
+          <div class="sleeve-gloss" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="inspector-meta">
+        <h3>${escapeHtml(album.title)}</h3>
+        <p>${escapeHtml(album.artist)}${album.year ? ` · ${album.year}` : ''}</p>
+        <div class="inspector-tip">Glisse ton doigt ou la souris sur la pochette pour l’incliner</div>
+      </div>
+    `;
+
+    const sleeve = inspectorRoot.querySelector('.sleeve');
+    if (sleeve) {
+      window.SleeveTilt.bindSleeve(sleeve, { allowTouch: true, maxRot: 14, liftPx: -4, scale: 1.03 });
+    }
+    inspectorRoot.querySelector('#inspector-close-btn')?.addEventListener('click', closeCoverInspector);
+  }
+
+  function closeCoverInspector() {
+    if (!inspectorRoot || inspectorRoot.classList.contains('hidden')) return;
+    inspectorRoot.classList.add('hidden');
+    inspectorRoot.innerHTML = '';
   }
 
   // ---------- Modal Helpers ----------
@@ -891,7 +1186,19 @@
               comment: '',
               addedAt: new Date().toISOString(),
             };
-            state.albums.unshift(record);
+            if (targetStatus === 'wishlist') {
+              ensureWishOrder('wishlist');
+              record.wishOrder = -1;
+              state.albums.unshift(record);
+              state.albums
+                .filter((a) => a.status === 'wishlist')
+                .sort((a, b) => (a.wishOrder ?? 0) - (b.wishOrder ?? 0))
+                .forEach((a, i) => {
+                  a.wishOrder = i;
+                });
+            } else {
+              state.albums.unshift(record);
+            }
             await persist();
             toast(`« ${record.title} » ajouté ${targetStatus === 'collection' ? 'à ta collection' : 'à ta wishlist'} !`);
             renderResults(lastResults);
@@ -1034,14 +1341,41 @@
       : 'Pas encore synchronisé.';
 
     showModal(`
-      <div class="modal" role="dialog" aria-modal="true" aria-label="Sauvegarde et synchronisation">
+      <div class="modal" role="dialog" aria-modal="true" aria-label="Apparence, performance et sauvegarde">
         <div class="modal-header">
-          <h2>Sauvegarde & Synchro</h2>
+          <h2>Apparence & Synchro</h2>
           <button class="btn btn-icon btn-ghost" data-close-modal aria-label="Fermer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
         <div class="modal-body">
+          <!-- Background Theme Picker -->
+          <div class="settings-section">
+            <h3>Arrière-plan</h3>
+            <p>Choisis l’ambiance du site (studio ou autre). C’est retenu automatiquement sur ce navigateur.</p>
+            <div class="bg-picker-grid" id="bg-picker-grid">
+              ${BACKGROUNDS.map(
+                (bg) => `
+                  <button type="button" class="bg-swatch ${state.prefs.background === bg.id ? 'is-active' : ''}" data-bg-choice="${bg.id}">
+                    <span class="bg-swatch-preview" data-preview="${bg.id}" aria-hidden="true"></span>
+                    <span>${escapeHtml(bg.label)}</span>
+                  </button>
+                `
+              ).join('')}
+            </div>
+          </div>
+
+          <!-- Mobile / Performance Mode -->
+          <div class="settings-section">
+            <h3>Mode performance</h3>
+            <p>Allège les flous, le grain et le tilt 3D de la grille pour un scroll fluide. En mode <strong>Auto</strong>, ça s’active tout seul sur téléphone.</p>
+            <div class="perf-toggle-group" id="perf-toggle-group">
+              <button type="button" class="perf-toggle-btn ${state.prefs.perfMode === 'auto' ? 'is-active' : ''}" data-perf-choice="auto">Auto</button>
+              <button type="button" class="perf-toggle-btn ${state.prefs.perfMode === 'on' ? 'is-active' : ''}" data-perf-choice="on">Léger</button>
+              <button type="button" class="perf-toggle-btn ${state.prefs.perfMode === 'off' ? 'is-active' : ''}" data-perf-choice="off">Complet</button>
+            </div>
+          </div>
+
           <!-- Local JSON Backup -->
           <div class="settings-section">
             <h3>Sauvegarde fichier JSON (local)</h3>
@@ -1101,6 +1435,27 @@
       gistId: modalRoot.querySelector('#sync-gist-id').value.trim(),
       autoSync: modalRoot.querySelector('#sync-auto').checked,
       lastSync: window.VinylStorage.loadSyncConfig().lastSync || null,
+    });
+
+    modalRoot.querySelectorAll('[data-bg-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bgId = btn.dataset.bgChoice;
+        state.prefs.background = bgId;
+        savePrefs();
+        applyBackground(bgId);
+        modalRoot.querySelectorAll('[data-bg-choice]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      });
+    });
+
+    modalRoot.querySelectorAll('[data-perf-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.perfChoice;
+        state.prefs.perfMode = mode;
+        savePrefs();
+        applyPerfMode(mode);
+        modalRoot.querySelectorAll('[data-perf-choice]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        toast(mode === 'on' ? 'Mode léger activé.' : mode === 'off' ? 'Effets complets activés.' : 'Mode performance auto.');
+      });
     });
 
     modalRoot.querySelector('#sync-auto').addEventListener('change', () => {
@@ -1176,11 +1531,15 @@
   modalRoot.addEventListener('click', (e) => {
     if (e.target === modalRoot) closeModal();
   });
+  inspectorRoot.addEventListener('click', (e) => {
+    if (e.target === inspectorRoot) closeCoverInspector();
+  });
 
   window.addEventListener('hashchange', syncFromHash);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!modalRoot.classList.contains('hidden')) closeModal();
+      if (!inspectorRoot.classList.contains('hidden')) closeCoverInspector();
+      else if (!modalRoot.classList.contains('hidden')) closeModal();
       else if (state.activeAlbumId) navigate(state.view);
     }
   });

@@ -71,9 +71,9 @@ window.StatsView = (() => {
       const isMajor = y % 5 === 0 || step === 1 && byYear.has(y);
       ticks += `
         <line x1="${x}" y1="${baseY - (isMajor ? 7 : 4)}" x2="${x}" y2="${baseY + (isMajor ? 7 : 4)}"
-              stroke="${isMajor ? 'rgba(212,163,106,0.65)' : 'rgba(244,239,232,0.16)'}" stroke-width="${isMajor ? 1.5 : 1}" />
+              stroke="${isMajor ? 'var(--brass)' : 'var(--border-subtle)'}" stroke-width="${isMajor ? 1.5 : 1}" />
         <text x="${x}" y="${baseY + 28}" text-anchor="middle"
-              fill="${byYear.has(y) ? '#f4efe8' : 'rgba(183,171,160,0.6)'}"
+              fill="${byYear.has(y) ? 'var(--text-primary)' : 'var(--text-muted)'}"
               font-family="JetBrains Mono, monospace" font-size="${byYear.has(y) ? '12' : '11'}"
               font-weight="${byYear.has(y) ? '600' : '400'}">${y}</text>
       `;
@@ -102,7 +102,7 @@ window.StatsView = (() => {
         <div class="timeline-svg-wrap">
           <svg viewBox="0 0 ${width} ${height}" width="100%" style="min-width:${Math.min(width, 640)}px; display:block;" aria-label="Frise chronologique des vinyles">
             <!-- Horizontal axis line -->
-            <line x1="${padL - 12}" y1="${baseY}" x2="${width - padR + 12}" y2="${baseY}" stroke="rgba(244,239,232,0.22)" stroke-width="2" stroke-linecap="round" />
+            <line x1="${padL - 12}" y1="${baseY}" x2="${width - padR + 12}" y2="${baseY}" stroke="var(--text-muted)" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round" />
             ${ticks}
             ${crosses}
           </svg>
@@ -247,6 +247,9 @@ window.StatsView = (() => {
     const totalRevolutions = Math.round((totalDurationSec / 60) * 33.333);
     const totalWeightKg = (collection.length * 0.18).toFixed(2).replace('.', ','); // 180g pressing
     const baguettes = (collection.length * 180 / 250).toFixed(1).replace('.', ',');
+    const coverAreaM2 = collection.length * 0.315 * 0.315; // standard 31.5 x 31.5 cm LP sleeve
+    const coverAreaLabel = coverAreaM2.toFixed(2).replace('.', ',');
+    const a4Sheets = Math.round(coverAreaM2 / (0.21 * 0.297));
 
     // Genres
     const genreCounts = new Map();
@@ -319,6 +322,11 @@ window.StatsView = (() => {
             <span class="stat-label">Poids sur l'étagère</span>
             <span class="stat-value">${totalWeightKg} <span style="font-size:1.1rem;font-weight:600;">kg</span></span>
             <span class="stat-note">≈ ${baguettes} baguettes de pain (en 180g)</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Surface des pochettes</span>
+            <span class="stat-value">${coverAreaLabel} <span style="font-size:1.1rem;font-weight:600;">m²</span></span>
+            <span class="stat-note">31,5 × 31,5 cm · ≈ ${a4Sheets} feuilles A4</span>
           </div>
         </div>
 
